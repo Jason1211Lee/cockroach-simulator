@@ -52,7 +52,7 @@ element('#act').onclick();assert.match(element('#feedback').textContent,/不能�
 event('keydown',{key:'ArrowUp',code:'ArrowUp',preventDefault(){}});frames(20);event('keyup',{key:'ArrowUp'});assert.ok(read('roach.position.z')<3);assert.ok(renders>=20);
 element('#type').value='fly';element('#type').onchange();element('#act').onclick();assert.equal(read('flight'),5);assert.match(element('#feedback').textContent,/起飛/);frames(20);assert.ok(read('roach.position.y')>.4);
 const old=read('altitude');element('#rise').onclick();assert.ok(read('altitude')>old);element('#lower').onclick();assert.equal(read('altitude'),old);
-element('#act').onclick();assert.equal(read('flight'),0);assert.match(element('#feedback').textContent,/降落/);element('#act').onclick();assert.match(element('#feedback').textContent,/冷卻/);frames(100);assert.ok(read('roach.position.y')<.01);
+element('#act').onclick();assert.equal(read('flight'),0);assert.match(element('#feedback').textContent,/降落/);element('#act').onclick();assert.match(element('#feedback').textContent,/冷卻/);frames(100);assert.ok(Math.abs(read('roach.position.y')-.022)<1e-9,'landing rests above the refuge pad top with clearance');
 element('canvas').fire('pointerdown',{button:0,pointerId:8,clientX:0,clientY:0});element('canvas').fire('pointermove',{pointerId:8,clientX:80,clientY:20});assert.notEqual(read('yaw'),0);
 element('#pad').fire('pointerdown',{pointerId:9,clientX:105,clientY:60});assert.ok(read('axis.x')>0);event('visibilitychange');assert.equal(read('axis.x'),0);assert.equal(read('lookPointer'),null);
 element('#type').value='fly';element('#type').onchange();element('#act').onclick();
@@ -473,6 +473,31 @@ element('#mood').value='chase';element('#role').value='human';element('#role').o
 assert.equal(read('humanRig.slipper.visible'),false,'player human is not given NPC chase gesture');
 assert.equal(read('humanRig.arms[1].rotation.x'),0);
 console.log('PASS: chase slipper prop, raised warning/forward swing/return, pause, existing strike timing, single damage, evade, restart and personality/controller visibility. Transform substitutes; no rendered animation or prop collision test.');
+
+
+startFlight();read('roach.position.set(0,0,2.3);altitude=2.2');frames(100);
+assert.ok(Math.abs(read('roach.position.y')-.71)<1e-9,'rising under real kitchen tabletop stops below underside');
+assert.equal(read('flight')>0,true);
+element('#pause').onclick();const underTableY=read('roach.position.y');frames(30);assert.equal(read('roach.position.y'),underTableY);
+element('#pause').onclick();
+read('roach.position.set(0,1.8,2.3);flight=0');frames(80);
+assert.ok(Math.abs(read('roach.position.y')-1.01)<1e-9,'descent lands on real tabletop');
+frames(10);assert.ok(Math.abs(read('roach.position.y')-1.01)<1e-9,'table landing remains stable');
+read('yaw=0;roach.rotation.y=-Math.PI/2');event('keydown',{key:'d',code:'KeyD'});frames(150);event('keyup',{key:'d'});
+assert.ok(read('roach.position.x')>1.12);assert.ok(read('roach.position.y')<.1,'moving beyond tabletop edge permits descent');
+element('#reset').onclick();assert.equal(read('roach.position.y'),0);
+const slab={min:{x:-1,y:.9,z:-1},max:{x:1,y:1,z:1}};
+const highSlab={min:{x:-1,y:3,z:-1},max:{x:1,y:3.2,z:1}};
+function verticalSample(y,next,boxes=[slab],x=0){return read('resolveRoachHeight('+JSON.stringify({x,y,z:0})+','+next+','+JSON.stringify(boxes)+')')}
+assert.ok(Math.abs(verticalSample(0,10)-.71)<1e-9,'large ascent cannot tunnel through thin slab');
+assert.ok(Math.abs(verticalSample(2,-10)-1.01)<1e-9,'large descent cannot tunnel through thin slab');
+assert.equal(verticalSample(0,2,[],0),2);assert.equal(verticalSample(0,-2,[]),0);
+assert.equal(verticalSample(0,2,[slab],1.13),2,'outside horizontal footprint is clear');
+assert.ok(Math.abs(verticalSample(0,2,[slab],1.11)-.71)<1e-9,'body edge overlap blocks rise');
+assert.equal(verticalSample(0,.2),.2,'short ascent before ceiling is unchanged');
+assert.ok(Math.abs(verticalSample(4,0,[slab,highSlab])-3.21)<1e-9,'nearest support wins');
+assert.equal(verticalSample(4,0,[slab,highSlab]),verticalSample(4,0,[highSlab,slab]),'collision order independent');
+console.log('PASS: real tabletop underside/landing/support/edge descent, pause/reset, swept large vertical steps, body footprint, nearest support and box order. Math/DOM substitutes; horizontal collision and pre-existing overlap unresolved.');
 
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 

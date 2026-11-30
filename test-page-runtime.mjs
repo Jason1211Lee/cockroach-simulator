@@ -497,7 +497,39 @@ assert.ok(Math.abs(verticalSample(0,2,[slab],1.11)-.71)<1e-9,'body edge overlap 
 assert.equal(verticalSample(0,.2),.2,'short ascent before ceiling is unchanged');
 assert.ok(Math.abs(verticalSample(4,0,[slab,highSlab])-3.21)<1e-9,'nearest support wins');
 assert.equal(verticalSample(4,0,[slab,highSlab]),verticalSample(4,0,[highSlab,slab]),'collision order independent');
-console.log('PASS: real tabletop underside/landing/support/edge descent, pause/reset, swept large vertical steps, body footprint, nearest support and box order. Math/DOM substitutes; horizontal collision and pre-existing overlap unresolved.');
+console.log('PASS: real tabletop underside/landing/support/edge descent, pause/reset, swept large vertical steps, body footprint, nearest support and box order. Math/DOM substitutes; vertical cases only, pre-existing overlap unresolved.');
+
+
+element('#role').value='roach';element('#type').value='fly';element('#mood').value='shy';element('#reset').onclick();
+read('roach.position.set(-4,0,-1.5);yaw=0;roach.rotation.y=0');
+event('keydown',{key:'w',code:'KeyW'});frames(60);event('keyup',{key:'w'});
+assert.ok(Math.abs(read('roach.position.z')+2.17)<1e-9,'grounded body stops at real cabinet front');
+event('keydown',{key:'s',code:'KeyS'});frames(40);event('keyup',{key:'s'});
+element('#act').onclick();event('keydown',{key:'q',code:'KeyQ'});frames(100);event('keyup',{key:'q'});
+assert.ok(read('roach.position.y')>1.2,'actual held-rise input clears cabinet');
+event('keydown',{key:'w',code:'KeyW'});frames(100);event('keyup',{key:'w'});
+assert.ok(read('roach.position.z')<-2.9,'same movement input passes above cabinet');
+element('#act').onclick();frames(70);
+assert.ok(Math.abs(read('roach.position.y')-1.19)<1e-9,'cabinet crossing can end on countertop');
+read('roach.position.set(-1.5,0,2.3);move(roach.position,3,0)');
+assert.ok(Math.abs(read('roach.position.x')-1.5)<1e-9,'ground body can pass under clear tabletop span');
+read('roach.position.set(-1.5,0,1.8);move(roach.position,3,0)');
+assert.ok(Math.abs(read('roach.position.x')+.97)<1e-9,'thin real table leg blocks horizontal body sweep');
+read('roach.position.set(-1.5,.9,2.3);move(roach.position,3,0)');
+assert.ok(Math.abs(read('roach.position.x')+1.13)<1e-9,'tabletop side blocks at matching body height');
+const thinWall={min:{x:1,y:0,z:-1},max:{x:1.1,y:2,z:1}};
+const fartherWall={min:{x:3,y:0,z:-1},max:{x:3.1,y:2,z:1}};
+function horizontalSample(position,dx,dz,boxes){return JSON.parse(read('JSON.stringify(moveRoachHorizontal('+JSON.stringify(position)+','+dx+','+dz+','+JSON.stringify(boxes)+'))'))}
+const forwardWall=horizontalSample({x:0,y:0,z:0},10,0,[thinWall]);
+assert.ok(Math.abs(forwardWall.x-.87)<1e-9,'large step cannot tunnel through thin wall');
+assert.ok(Math.abs(horizontalSample({x:2,y:0,z:0},-10,0,[thinWall]).x-1.23)<1e-9,'negative sweep blocks too');
+const slide=horizontalSample({x:0,y:0,z:0},2,.5,[thinWall]);
+assert.ok(Math.abs(slide.x-.87)<1e-9);assert.equal(slide.z,.5,'blocked axis can slide along other axis');
+assert.equal(horizontalSample({x:0,y:2.1,z:0},2,0,[thinWall]).x,2,'above wall is clear');
+assert.deepEqual(horizontalSample({x:0,y:0,z:0},10,10,[]),{x:5.7,z:4.7},'room boundaries persist at all heights');
+assert.deepEqual(horizontalSample({x:0,y:0,z:0},10,0,[thinWall,fartherWall]),horizontalSample({x:0,y:0,z:0},10,0,[fartherWall,thinWall]));
+element('#reset').onclick();
+console.log('PASS: input-driven cabinet block/rise/cross/landing, table underside/side/legs, large signed steps, sliding, height clearance, room bounds and collider order. Simulated page, not WebGL or device validation.');
 
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 

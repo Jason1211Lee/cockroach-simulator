@@ -431,7 +431,7 @@ element('#pause').onclick();frames(1);assert.equal(read('humanWalkPhase'),0,'rel
 event('keydown',{key:'w',code:'KeyW'});frames(2);event('keyup',{key:'w'});read('end=true');
 const endedPose=humanPose();frames(10);assert.equal(humanPose(),endedPose,'ended game freezes pose');
 element('#reset').onclick();assert.equal(read('humanWalkPhase'),0);assert.equal(read('human.rotation.y'),0);
-read('human.position.set(-4,0,-2.17);roach.position.set(4,0,3)');
+read('human.position.set(-4,0,-2);roach.position.set(4,0,3)');
 const blockedZ=read('human.position.z');event('keydown',{key:'w',code:'KeyW'});frames(10);event('keyup',{key:'w'});
 assert.equal(read('human.position.z'),blockedZ);assert.equal(read('humanWalkPhase'),0,'blocked input does not walk in place');
 element('#role').value='roach';element('#mood').value='shy';element('#reset').onclick();
@@ -530,6 +530,30 @@ assert.deepEqual(horizontalSample({x:0,y:0,z:0},10,10,[]),{x:5.7,z:4.7},'room bo
 assert.deepEqual(horizontalSample({x:0,y:0,z:0},10,0,[thinWall,fartherWall]),horizontalSample({x:0,y:0,z:0},10,0,[fartherWall,thinWall]));
 element('#reset').onclick();
 console.log('PASS: input-driven cabinet block/rise/cross/landing, table underside/side/legs, large signed steps, sliding, height clearance, room bounds and collider order. Simulated page, not WebGL or device validation.');
+
+
+element('#role').value='human';element('#reset').onclick();
+read('human.position.set(-1.6,0,2.3);roach.position.set(4,0,3);yaw=0;human.rotation.y=-Math.PI/2');
+event('keydown',{key:'d',code:'KeyD'});frames(50);event('keyup',{key:'d'});
+assert.ok(Math.abs(read('human.position.x')+1.25)<1e-9,'player human cannot enter clear space under tabletop');
+frames(2);assert.equal(read('humanWalkPhase'),0,'blocked player returns to standing');
+element('#role').value='roach';element('#type').value='fast';element('#mood').value='shy';element('#reset').onclick();
+read('roach.position.set(-1.6,0,2.3);yaw=0;roach.rotation.y=-Math.PI/2');
+event('keydown',{key:'d',code:'KeyD'});frames(150);event('keyup',{key:'d'});
+assert.ok(read('roach.position.x')>1.25,'same table retains ground roach route beneath it');
+element('#reset').onclick();read('human.position.set(-1.6,0,2.3);roach.position.set(-2.2,0,2.3)');frames(100);
+assert.ok(Math.abs(read('human.position.x')+1.25)<1e-9,'AI human obeys same tabletop barrier');
+assert.equal(read('humanWalkPhase'),0,'blocked AI does not walk in place');
+function humanHorizontalSample(position,dx,dz,boxes){return JSON.parse(read('JSON.stringify(moveHumanHorizontal('+JSON.stringify(position)+','+dx+','+dz+','+JSON.stringify(boxes)+'))'))}
+assert.ok(Math.abs(humanHorizontalSample({x:0,y:0,z:0},10,0,[thinWall]).x-.75)<1e-9,'human uses larger body clearance');
+assert.ok(Math.abs(humanHorizontalSample({x:2,y:0,z:0},-10,0,[thinWall]).x-1.35)<1e-9,'human signed sweep blocks thin wall');
+const humanSlide=humanHorizontalSample({x:0,y:0,z:0},2,.5,[thinWall]);
+assert.ok(Math.abs(humanSlide.x-.75)<1e-9);assert.equal(humanSlide.z,.5);
+const lowBeam={min:{x:1,y:1.8,z:-1},max:{x:1.2,y:2,z:1}};
+assert.ok(humanHorizontalSample({x:0,y:0,z:0},2,0,[lowBeam]).x<1,'head clearance blocks low overhead beam');
+assert.equal(horizontalSample({x:0,y:0,z:0},2,0,[lowBeam]).x,2,'same overhead beam clears roach body');
+element('#role').value='human';element('#reset').onclick();assert.equal(read('human.position.x'),3);assert.equal(read('human.position.z'),2);
+console.log('PASS: input-driven human tabletop barrier and roach under-table route, AI collision/standing, larger body clearance, signed sweep, slide, low beam and restart. DOM/Three substitutes, no human physical simulation or real-device validation.');
 
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 

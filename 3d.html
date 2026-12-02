@@ -23,6 +23,7 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {adjustAltitude, flightHeight} from './flight-controls.mjs';
 import {createHumanProfile,stepHumanFear} from './human-profile.mjs';
+import {stepRoachEscape} from './roach-ai.mjs';
 import {moveRoachHorizontal,moveHumanHorizontal} from './horizontal-collision.mjs';
 import {resolveRoachHeight} from './vertical-collision.mjs';
 import {withinReach} from './interaction-range.mjs';
@@ -169,7 +170,12 @@ if(mood==='chase'&&!end&&(!safe&&canSee||chaseAttack.phase!=='idle')){
  if(!safe&&attack.strike&&humanCanSee(human.position,roach.position,cameraBoxes)&&damageCooldown<=0&&withinReach(roach.position,attack.strike,.45)){
   hp=Math.max(0,hp-20);damageCooldown=1;actionFeedback('被拖鞋擊中！生命 -20。');if(hp<=0)end=true;
  }
-}}else{const d=dist(roach.position,human.position);if(d<2)move(roach.position,(roach.position.x-human.position.x)/(d||1)*dt*.9,(roach.position.z-human.position.z)/(d||1)*dt*.9)}
+}}else{const d=dist(roach.position,human.position);if(d<2){
+ const next=stepRoachEscape(roach.position,human.position,dt*.9,cameraBoxes);
+ const dx=next.x-roach.position.x,dz=next.z-roach.position.z;
+ roach.position.x=next.x;roach.position.z=next.z;
+ if(Math.hypot(dx,dz)>1e-9)roach.rotation.y=Math.atan2(-dx,-dz);
+}}
 if(!end){
  const dx=human.position.x-humanStartX,dz=human.position.z-humanStartZ;
  updateHumanWalk(Math.hypot(dx,dz));

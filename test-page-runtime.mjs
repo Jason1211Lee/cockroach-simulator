@@ -555,6 +555,33 @@ assert.equal(horizontalSample({x:0,y:0,z:0},2,0,[lowBeam]).x,2,'same overhead be
 element('#role').value='human';element('#reset').onclick();assert.equal(read('human.position.x'),3);assert.equal(read('human.position.z'),2);
 console.log('PASS: input-driven human tabletop barrier and roach under-table route, AI collision/standing, larger body clearance, signed sweep, slide, low beam and restart. DOM/Three substitutes, no human physical simulation or real-device validation.');
 
+
+element('#role').value='human';element('#reset').onclick();
+read('human.position.set(4.5,0,0);roach.position.set(5.7,0,0)');
+const initialWallDistance=read('dist(roach.position,human.position)');frames(100);
+assert.ok(Math.abs(read('roach.position.z'))>.3,'AI roach cannot stay stuck fleeing straight into room wall');
+assert.ok(read('roach.position.x')<=5.7+1e-9);
+assert.ok(read('dist(roach.position,human.position)')>initialWallDistance,'side route increases separation');
+assert.ok(Math.abs(read('-Math.cos(roach.rotation.y)'))>.9,'AI faces sideward travel');
+element('#pause').onclick();const frozenEscape=read('JSON.stringify(roach.position)');frames(30);
+assert.equal(read('JSON.stringify(roach.position)'),frozenEscape);
+element('#pause').onclick();read('end=true');frames(30);
+assert.equal(read('JSON.stringify(roach.position)'),frozenEscape,'end freezes escape');
+element('#reset').onclick();read('human.position.set(-4,0,0);roach.position.set(4,0,3)');
+const distantRoach=read('JSON.stringify(roach.position)');frames(30);assert.equal(read('JSON.stringify(roach.position)'),distantRoach,'no escape beyond detection radius');
+function escapeSample(position,threat,distance,boxes=[]){return JSON.parse(read('JSON.stringify(stepRoachEscape('+JSON.stringify(position)+','+JSON.stringify(threat)+','+distance+','+JSON.stringify(boxes)+'))'))}
+const sideEscape=escapeSample({x:.87,y:0,z:0},{x:-.3,z:0},.1,[thinWall]);
+assert.ok(Math.abs(sideEscape.x-.87)<1e-9);assert.ok(Math.abs(sideEscape.z)>.09,'blocked furniture permits tangent escape');
+assert.ok(Math.hypot(sideEscape.x+.3,sideEscape.z)>1.17);
+assert.ok(Math.hypot(sideEscape.x-.87,sideEscape.z)<=.1+1e-9,'fallback cannot boost speed');
+const freeEscape=escapeSample({x:0,y:0,z:0},{x:-1,z:0},.1);
+assert.ok(Math.abs(freeEscape.x-.1)<1e-9);assert.equal(freeEscape.z,0,'clear route remains straight');
+assert.deepEqual(escapeSample({x:5.7,y:0,z:4.7},{x:4.7,z:3.7},.1),{x:5.7,z:4.7},'dead corner does not move toward threat or leave room');
+assert.deepEqual(escapeSample({x:0,y:0,z:0},{x:0,z:0},.1),{x:0,z:0},'coincident positions remain finite');
+assert.deepEqual(escapeSample({x:0,y:0,z:0},{x:-1,z:0},0),{x:0,z:0});
+element('#reset').onclick();assert.equal(read('roach.position.x'),-4);assert.equal(read('roach.position.z'),3);
+console.log('PASS: AI side escape at room wall, furniture tangent steering, separation/speed limits, unchanged clear path, facing, pause/end, detection range, corner limit and restart. Local steering only; DOM/Three substitutes.');
+
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 
 event('keydown',{key:'w',code:'KeyW'});

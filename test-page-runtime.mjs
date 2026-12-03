@@ -3,12 +3,12 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const html=fs.readFileSync(new URL('./3d.html',import.meta.url),'utf8');
 const events={},elements=new Map();let renders=0,scheduled,requests=0;
-function element(id){if(!elements.has(id))elements.set(id,{value:id==='#role'?'roach':id==='#type'?'fast':'shy',textContent:'',style:{},handlers:{},addEventListener(k,f){(this.handlers[k]??=[]).push(f)},setPointerCapture(){},focus(options){this.focused=true;this.focusOptions=options},getBoundingClientRect(){return {left:0,top:0,width:120,height:120}},fire(k,e){for(const f of this.handlers[k]??[])f(e);this['on'+k]?.(e)}});return elements.get(id)}
+function element(id){if(!elements.has(id))elements.set(id,{value:id==='#role'?'roach':id==='#type'?'fast':id==='#quality'?'low':'shy',textContent:'',style:{},handlers:{},addEventListener(k,f){(this.handlers[k]??=[]).push(f)},setPointerCapture(){},focus(options){this.focused=true;this.focusOptions=options},getBoundingClientRect(){return {left:0,top:0,width:120,height:120}},fire(k,e){for(const f of this.handlers[k]??[])f(e);this['on'+k]?.(e)}});return elements.get(id)}
 const ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]);ids.forEach(id=>element('#'+id));
 const document={querySelector(s){assert.ok(elements.has(s),'missing DOM id '+s);return element(s)},querySelectorAll(){return []},addEventListener(k,f){(events[k]??=[]).push(f)},body:{append(){}}};
 class Vector{constructor(x=0,y=0,z=0){this.set(x,y,z)}set(x,y,z){Object.assign(this,{x,y,z});return this}}
 class Object3D{constructor(){this.position=new Vector();this.scale=new Vector(1,1,1);this.rotation={x:0,y:0,z:0};this.children=[]}add(x){this.children.push(x)}remove(x){this.children=this.children.filter(v=>v!==x)}setFromPoints(){return this}lookAt(){}updateProjectionMatrix(){}}
-class Renderer{constructor(){this.domElement=element('canvas')}setPixelRatio(){}setSize(){}render(){renders++}}
+class Renderer{constructor(){this.domElement=element('canvas')}setPixelRatio(ratio){this.pixelRatio=ratio}setSize(width,height){this.size={width,height}}render(){renders++}}
 const T=new Proxy({Vector3:Vector,WebGLRenderer:Renderer,MathUtils:{damp:(a,b,k,dt)=>b+(a-b)*Math.exp(-k*dt)}},{get:(o,k)=>o[k]??Object3D});
 let code=html.split('<script type="module">')[1].split('</script>')[0];const globals={T};
 for(const m of code.matchAll(/import \{([^}]+)\} from '([^']+)';/g)){const exports=await import(new URL(m[2],import.meta.url));for(const name of m[1].split(',').map(v=>v.trim())){assert.ok(exports[name]!==undefined,name+' export missing');globals[name]=exports[name]}}
@@ -581,6 +581,26 @@ assert.deepEqual(escapeSample({x:0,y:0,z:0},{x:0,z:0},.1),{x:0,z:0},'coincident 
 assert.deepEqual(escapeSample({x:0,y:0,z:0},{x:-1,z:0},0),{x:0,z:0});
 element('#reset').onclick();assert.equal(read('roach.position.x'),-4);assert.equal(read('roach.position.z'),3);
 console.log('PASS: AI side escape at room wall, furniture tangent steering, separation/speed limits, unchanged clear path, facing, pause/end, detection range, corner limit and restart. Local steering only; DOM/Three substitutes.');
+
+
+assert.equal(element('#quality').value,'low');assert.equal(read('renderer.pixelRatio'),1,'low is initial rendering cap');
+const qualityGameState=read('JSON.stringify([hp,score,progress,flight,cool,human.position,roach.position,yaw,pitch])');
+element('#quality').value='standard';element('#quality').onchange();
+assert.equal(read('renderer.pixelRatio'),1.5);
+assert.equal(read('renderer.size.width'),844);assert.equal(read('renderer.size.height'),390);
+assert.equal(read('JSON.stringify([hp,score,progress,flight,cool,human.position,roach.position,yaw,pitch])'),qualityGameState,'quality change cannot reset game');
+element('#pause').onclick();const qualityPaused=read('JSON.stringify([hp,score,flight,roach.position])');
+element('#quality').value='low';element('#quality').onchange();assert.equal(read('renderer.pixelRatio'),1);
+assert.equal(read('paused'),true);assert.equal(read('JSON.stringify([hp,score,flight,roach.position])'),qualityPaused);
+c.innerWidth=390;c.innerHeight=844;event('resize');
+assert.equal(read('cam.aspect'),390/844);assert.equal(read('renderer.pixelRatio'),1);
+assert.equal(read('renderer.size.width'),390);assert.equal(read('renderer.size.height'),844);
+element('#quality').value='standard';element('#quality').onchange();event('resize');assert.equal(read('renderer.pixelRatio'),1.5,'resize preserves selected cap');
+c.devicePixelRatio=.8;event('resize');assert.equal(read('renderer.pixelRatio'),.8,'low density device is not supersampled');
+c.devicePixelRatio=2;c.innerWidth=844;c.innerHeight=390;event('resize');assert.equal(read('renderer.pixelRatio'),1.5);
+element('#reset').onclick();assert.equal(element('#quality').value,'standard');assert.equal(read('renderer.pixelRatio'),1.5,'restart keeps quality preference');
+element('#quality').value='low';element('#quality').onchange();
+console.log('PASS: low default/standard caps, unchanged game state, paused switch, rotated viewport/aspect, device density change and restart preference. Renderer stub calls only; no GPU/FPS/visual test.');
 
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 

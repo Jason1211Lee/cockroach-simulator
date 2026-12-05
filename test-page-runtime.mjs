@@ -602,6 +602,26 @@ element('#reset').onclick();assert.equal(element('#quality').value,'standard');a
 element('#quality').value='low';element('#quality').onchange();
 console.log('PASS: low default/standard caps, unchanged game state, paused switch, rotated viewport/aspect, device density change and restart preference. Renderer stub calls only; no GPU/FPS/visual test.');
 
+// Role and flight state must agree across HUD and native action controls.
+element('#role').value='human';element('#type').value='fly';element('#reset').onclick();frames(1);
+assert.equal(element('#act').textContent,'處理蟑螂');assert.equal(element('#act').ariaLabel,'處理蟑螂');
+assert.match(element('#status').textContent,/處理動作就緒/);assert.doesNotMatch(element('#status').textContent,/飛行就緒|不能飛/);
+for(const id of ['#rise','#lower','#scare','#carry'])assert.equal(element(id).disabled,true,id+' unavailable to human');
+read('cool=.8');frames(1);assert.match(element('#status').textContent,/處理冷卻/);
+element('#role').value='roach';element('#type').value='fast';element('#reset').onclick();
+assert.equal(element('#act').textContent,'型態說明');assert.equal(element('#rise').disabled,true);
+assert.match(element('#rise').title,/地面型不能飛行/);assert.equal(element('#carry').disabled,false);
+element('#type').value='fly';element('#reset').onclick();
+assert.equal(element('#act').textContent,'起飛');assert.match(element('#rise').title,/請先按起飛/);
+element('#act').onclick();assert.equal(element('#act').textContent,'降落');assert.equal(element('#rise').disabled,false);
+element('#pause').onclick();assert.equal(element('#rise').disabled,true);assert.match(element('#rise').title,/繼續/);
+element('#pause').onclick();assert.equal(element('#rise').disabled,false);
+read('flight=.001');frames(1);assert.equal(element('#act').textContent,'起飛');assert.equal(element('#lower').disabled,true);
+assert.match(element('#status').textContent,/飛行冷卻/);
+read('end=true');frames(1);assert.match(element('#lower').title,/本局已結束/);
+element('#reset').onclick();assert.equal(element('#act').textContent,'起飛');assert.match(element('#act').title,/飛行就緒/);
+console.log('PASS: role-specific action labels/accessible names, human cooldown HUD, ground/air altitude availability, pause/resume, expiry/end/restart and roach-only controls. DOM property checks; native disabled behavior and touch rendering unverified.');
+
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 
 event('keydown',{key:'w',code:'KeyW'});

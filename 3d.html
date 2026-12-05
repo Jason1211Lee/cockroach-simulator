@@ -15,6 +15,7 @@
 #pad>*{display:none}
 #pad:after{content:"移動搖桿";position:absolute;top:44px;left:22px;pointer-events:none}
 #actions{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 150px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#actions button:disabled{opacity:.45;cursor:not-allowed}
 #actions button{position:static;min-width:0;min-height:52px;margin:0;padding:8px 4px;font-size:13px;line-height:1.25;overflow-wrap:anywhere;touch-action:none}
 @media(max-width:600px){#actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style><section id="boot-panel" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:999;background:#14231cf2;display:grid;place-content:center;padding:24px;text-align:center"><h1>午夜廚房 3D</h1><p id="boot-message">正在載入 3D 場景…</p><button id="retry-3d">重新載入</button><a href="index.html" style="padding:16px">開啟 2D 備用版</a></section><style>#boot-panel[hidden]{display:none}</style><script id="boot-watch">
@@ -100,8 +101,8 @@ let runtimeFailed=false;
 let huntRemaining=120,huntLast=performance.now();
 let largeFood=null,carrying=false,largeDelivered=false;
 let lookPointer=null,lookX=0,lookY=0,pitch=.4;let progress=createProgress();let paused=false;let altitude=.8;const altitudeHolds=new Map();let axis={x:0,z:0},pointer=null;let keys=new Set(),yaw=0,p,score,end,cool=0,damageCooldown=0,flight=0,hp=100,foods=[];const $=s=>document.querySelector(s),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);function clearMovement(){altitudeHolds.clear();lookPointer=null;keys.clear();axis={x:0,z:0};pointer=null}
-function reset(){if(runtimeFailed)return;humanFear=0;humanProfile=createHumanProfile({personalityId:$('#mood').value,controller:$('#role').value==='human'?'player':'ai'});huntRemaining=120;huntLast=performance.now();sprayAttack=createSprayAttack();sprayWarning.visible=false;sprayCloud.visible=false;chaseAttack=createChaseAttack();attackMarker.visible=false;$('#threat').textContent='';if(largeFood)scene.remove(largeFood);largeFood=box(4,.08,2,.2,.16,.2,'#ee8b3e');largeFood.scale.set(1.5,1,1.5);carrying=false;largeDelivered=false;progress=createProgress();paused=false;$('#pause').textContent='暫停';clearMovement();$('#feedback').textContent='選擇角色後開始探索。';altitude=.8;p={x:-4,z:3};human.position.set(3,0,2);human.rotation.y=0;updateHumanWalk(0);updateHumanChasePose();roach.position.set(-4,0,3);for(const f of foods)scene.remove(f);foods=[[-4,-1],[4,-1],[3,3]].map(([x,z])=>{const f=box(x,.045,z,.12,.08,.12,'#f0cb65');return f});score=0;end=false;hp=100;cool=0;damageCooldown=0;flight=0;yaw=0;pitch=.4}reset();function move(o,dx,dz){const next=(o===roach.position?moveRoachHorizontal:moveHumanHorizontal)(o,dx,dz,cameraBoxes);o.x=next.x;o.z=next.z}
-function actionFeedback(text){$('#feedback').textContent=text}
+function reset(){if(runtimeFailed)return;humanFear=0;humanProfile=createHumanProfile({personalityId:$('#mood').value,controller:$('#role').value==='human'?'player':'ai'});huntRemaining=120;huntLast=performance.now();sprayAttack=createSprayAttack();sprayWarning.visible=false;sprayCloud.visible=false;chaseAttack=createChaseAttack();attackMarker.visible=false;$('#threat').textContent='';if(largeFood)scene.remove(largeFood);largeFood=box(4,.08,2,.2,.16,.2,'#ee8b3e');largeFood.scale.set(1.5,1,1.5);carrying=false;largeDelivered=false;progress=createProgress();paused=false;$('#pause').textContent='暫停';clearMovement();$('#feedback').textContent='選擇角色後開始探索。';altitude=.8;p={x:-4,z:3};human.position.set(3,0,2);human.rotation.y=0;updateHumanWalk(0);updateHumanChasePose();roach.position.set(-4,0,3);for(const f of foods)scene.remove(f);foods=[[-4,-1],[4,-1],[3,3]].map(([x,z])=>{const f=box(x,.045,z,.12,.08,.12,'#f0cb65');return f});score=0;end=false;hp=100;cool=0;damageCooldown=0;flight=0;yaw=0;pitch=.4;updateActionControls()}reset();function move(o,dx,dz){const next=(o===roach.position?moveRoachHorizontal:moveHumanHorizontal)(o,dx,dz,cameraBoxes);o.x=next.x;o.z=next.z}
+function actionFeedback(text){$('#feedback').textContent=text;updateActionControls()}
 function carryFood(){
  if(paused||end||$('#role').value!=='roach')return;
  if(largeDelivered){actionFeedback('大型食物已交付。');return}
@@ -155,11 +156,26 @@ function act(){
  }
 }
 function setPaused(value){if(runtimeFailed)return;syncHunt();paused=value;clearMovement();$('#pause').textContent=paused?'繼續':'暫停';actionFeedback(paused?'已暫停，按繼續返回遊戲。':'繼續探索。')}
-function haltRuntime(){runtimeFailed=true;paused=true;clearMovement()}
+function haltRuntime(){runtimeFailed=true;paused=true;clearMovement();updateActionControls()}
 if(globalThis.gameBoot){globalThis.gameBoot.onFailure=haltRuntime;if(globalThis.gameBoot.isFatal?.())haltRuntime();}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();haltRuntime();globalThis.gameBoot?.fail('3D 繪圖連線已中斷，遊戲已暫停。請重新載入，或使用 2D 備用版。')});
 $('#pause').onclick=()=>setPaused(!paused);document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true)});addEventListener('blur',()=>setPaused(true));
 function canAdjustAltitude(){return !runtimeFailed&&!paused&&!end&&$('#role').value==='roach'&&flight>0}
+function actionState(){
+ if($('#role').value==='human')return cool>0?'處理冷卻 '+cool.toFixed(1)+'s':'處理動作就緒';
+ if(flight>0)return '飛行中 '+flight.toFixed(1)+'s / 高度 '+roach.position.y.toFixed(2);
+ if(carrying)return '搬運中，無法起飛';
+ if($('#type').value!=='fly')return '地面型（不能飛）';
+ return cool>0?'飛行冷卻 '+cool.toFixed(1)+'s':'飛行就緒';
+}
+function updateActionControls(){
+ const isR=$('#role').value==='roach',flying=isR&&flight>0;
+ const label=!isR?'處理蟑螂':flying?'降落':$('#type').value==='fly'?'起飛':'型態說明';
+ $('#act').textContent=label;$('#act').ariaLabel=label;$('#act').title=actionState();
+ const altitudeReason=runtimeFailed?'請重新載入':paused?'請先繼續遊戲':end?'本局已結束':!isR?'人類不能飛行':$('#type').value!=='fly'?'地面型不能飛行':!flying?'請先按起飛':'按住持續調整高度';
+ for(const id of ['rise','lower']){$('#'+id).disabled=!canAdjustAltitude();$('#'+id).title=altitudeReason;}
+ for(const id of ['scare','carry']){$('#'+id).disabled=!isR;$('#'+id).title=isR?'':'蟑螂專用動作';}
+}
 for(const [id,direction] of [['rise',1],['lower',-1]]){
  const button=$('#'+id);button.style.touchAction='none';
  button.onpointerdown=e=>{e.preventDefault();if(!canAdjustAltitude())return;button.setPointerCapture(e.pointerId);altitudeHolds.set(e.pointerId,direction)};
@@ -212,5 +228,5 @@ if(sprayWarning.visible||sprayCloud.visible){
 if(showSpray)$('#threat').textContent=sprayWarning.visible?'噴藥預警 '+sprayAttack.remaining.toFixed(1)+' 秒：離開黃色落點！':sprayCloud.visible?'毒霧剩餘 '+sprayAttack.remaining.toFixed(1)+' 秒：低空飛行仍會受傷。':'';
 if(carrying&&!paused&&!end)largeFood.position.set(roach.position.x-Math.sin(roach.rotation.y)*.35,.1,roach.position.z-Math.cos(roach.rotation.y)*.35);
 $('#fear-panel').hidden=isR;$('#fear-meter').value=humanFear;$('#fear-label').textContent=Math.round(humanFear)+'/100 · '+(humanFear>=60?'緊張，退遠或躲到家具後可恢復':'可自由移動與行動');
-const back=(isR?2.4:3)*($('#camera-distance').value==='wide'?1.5:1),offset=orbitOffset(yaw,pitch,back);cam.position.set(target.position.x+offset.x,target.position.y+(isR?.25:1.2)+offset.y,target.position.z+offset.z);const anchor={x:target.position.x,y:target.position.y+(isR?.25:1.2),z:target.position.z},fraction=cameraStopFraction(anchor,cam.position,cameraBoxes);cam.position.set(anchor.x+(cam.position.x-anchor.x)*fraction,anchor.y+(cam.position.y-anchor.y)*fraction,anchor.z+(cam.position.z-anchor.z)*fraction);cam.lookAt(anchor.x,anchor.y,anchor.z);$('#status').textContent=paused?' 已暫停':end?(hp<=0?' 挑戰失敗，請重開':!isR&&huntRemaining===0?' 搜尋超時，挑戰失敗，請重開':' 任務完成！請重開'):` ${isR?'Lv '+growthStats(progress.xp).level+' · XP '+progress.xp+' · 力量 '+growthStats(progress.xp).strength+' · 大食物 '+(largeDelivered?'已交付':carrying?'搬運中':'待搬運')+' · 食物':'處理蟑螂 · 剩餘 '+Math.ceil(huntRemaining)+' 秒'} ${score}/3${isR&&inSafeZone(roach.position)?' · 安全區':''} · HP ${hp} · ${flight>0?'飛行中 '+flight.toFixed(1)+'s / 高度 '+roach.position.y.toFixed(2):cool>0?'冷卻 '+cool.toFixed(1)+'s':$('#type').value==='fly'?'飛行就緒':'地面型（不能飛）'}`;renderer.render(scene,cam);if(firstFrame){firstFrame=false;globalThis.gameBoot?.ready()}}requestAnimationFrame(loop);
+const back=(isR?2.4:3)*($('#camera-distance').value==='wide'?1.5:1),offset=orbitOffset(yaw,pitch,back);cam.position.set(target.position.x+offset.x,target.position.y+(isR?.25:1.2)+offset.y,target.position.z+offset.z);const anchor={x:target.position.x,y:target.position.y+(isR?.25:1.2),z:target.position.z},fraction=cameraStopFraction(anchor,cam.position,cameraBoxes);cam.position.set(anchor.x+(cam.position.x-anchor.x)*fraction,anchor.y+(cam.position.y-anchor.y)*fraction,anchor.z+(cam.position.z-anchor.z)*fraction);cam.lookAt(anchor.x,anchor.y,anchor.z);$('#status').textContent=paused?' 已暫停':end?(hp<=0?' 挑戰失敗，請重開':!isR&&huntRemaining===0?' 搜尋超時，挑戰失敗，請重開':' 任務完成！請重開'):` ${isR?'Lv '+growthStats(progress.xp).level+' · XP '+progress.xp+' · 力量 '+growthStats(progress.xp).strength+' · 大食物 '+(largeDelivered?'已交付':carrying?'搬運中':'待搬運')+' · 食物':'處理蟑螂 · 剩餘 '+Math.ceil(huntRemaining)+' 秒'} ${score}/3${isR&&inSafeZone(roach.position)?' · 安全區':''} · HP ${hp} · ${actionState()}`;updateActionControls();renderer.render(scene,cam);if(firstFrame){firstFrame=false;globalThis.gameBoot?.ready()}}requestAnimationFrame(loop);
 </script></html>

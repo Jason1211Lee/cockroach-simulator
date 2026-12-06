@@ -28,8 +28,8 @@
   fail(text,blocking=true){clearTimeout(timer);if(blocking){fatal=true;this.onFailure?.()}message.textContent=text;panel.hidden=false;}
  };
  document.querySelector('#retry-3d').onclick=()=>location.reload();
- addEventListener('error',()=>gameBoot.fail('3D 啟動或執行失敗。請重新載入，或先使用 2D 備用版。'),true);
- addEventListener('unhandledrejection',()=>gameBoot.fail('3D 模組載入或執行失敗。請檢查連線後重試，或使用 2D 備用版。'));
+ addEventListener('error',()=>{if(!fatal)gameBoot.fail('3D 啟動或執行失敗。請重新載入，或先使用 2D 備用版。')},true);
+ addEventListener('unhandledrejection',()=>{if(!fatal)gameBoot.fail('3D 模組載入或執行失敗。請檢查連線後重試，或使用 2D 備用版。')});
  timer=setTimeout(()=>gameBoot.fail('3D 尚未完成載入。請檢查連線後重新載入，或先使用 2D 備用版。',false),12000);
 })();
 </script><script type="module">
@@ -48,7 +48,15 @@ import {createSprayAttack,stepSprayAttack} from './spray-attack.mjs';
 import {createChaseAttack,stepChaseAttack} from './chase-attack.mjs';
 import {createProgress,awardExperience,growthStats} from './progression.mjs';
 import {ROACH_MOVEMENT,steeringInput,turnToward,forwardStep} from './movement-controls.mjs';
-const scene=new T.Scene();scene.background=new T.Color('#a7b3b0');scene.fog=new T.Fog('#a7b3b0',12,35);const cam=new T.PerspectiveCamera(65,innerWidth/innerHeight,.01,60),renderer=new T.WebGLRenderer({antialias:true});function applyQuality(){
+const scene=new T.Scene();scene.background=new T.Color('#a7b3b0');scene.fog=new T.Fog('#a7b3b0',12,35);const cam=new T.PerspectiveCamera(65,innerWidth/innerHeight,.01,60),renderer=createGameRenderer();
+function createGameRenderer(){
+ try{return new T.WebGLRenderer({antialias:true})}
+ catch(error){
+  globalThis.gameBoot?.fail('此瀏覽器目前無法啟動 WebGL 3D 繪圖。請使用支援 WebGL 的瀏覽器，或先開啟 2D 備用版；這不是遊戲載入成功。');
+  throw error;
+ }
+}
+function applyQuality(){
  renderer.setPixelRatio(Math.min(devicePixelRatio,document.querySelector('#quality').value==='standard'?1.5:1));
  renderer.setSize(innerWidth,innerHeight);
 }

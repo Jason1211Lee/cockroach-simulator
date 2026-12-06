@@ -622,6 +622,19 @@ read('end=true');frames(1);assert.match(element('#lower').title,/本局已結束
 element('#reset').onclick();assert.equal(element('#act').textContent,'起飛');assert.match(element('#act').title,/飛行就緒/);
 console.log('PASS: role-specific action labels/accessible names, human cooldown HUD, ground/air altitude availability, pause/resume, expiry/end/restart and roach-only controls. DOM property checks; native disabled behavior and touch rendering unverified.');
 
+// Execute the real boot script and module against a failed renderer constructor.
+const startupEvents={};
+const rejectedRenderer=new Proxy(T,{get(target,key){if(key==='WebGLRenderer')return class{constructor(){throw new Error('simulated context unavailable')}};return target[key]}});
+const startup=vm.createContext({...globals,T:rejectedRenderer,document,innerWidth:844,innerHeight:390,devicePixelRatio:2,performance:{now:()=>0},setTimeout(){return 1},clearTimeout(){},location:{reload(){}},addEventListener(key,fn){startupEvents[key]=fn},requestAnimationFrame(){throw new Error('failed startup must not schedule frames')}});
+vm.runInContext(html.split('<script id="boot-watch">')[1].split('</script>')[0],startup);
+assert.throws(()=>vm.runInContext(code,startup),/simulated context unavailable/);
+assert.equal(startup.gameBoot.isFatal(),true);assert.equal(element('#boot-panel').hidden,false);
+const webglFailureMessage=element('#boot-message').textContent;assert.match(webglFailureMessage,/WebGL/);
+startupEvents.error();startupEvents.unhandledrejection();startup.gameBoot.ready();
+assert.equal(element('#boot-message').textContent,webglFailureMessage,'generic events cannot overwrite first fatal diagnosis');
+assert.equal(element('#boot-panel').hidden,false,'late ready cannot hide WebGL failure');
+console.log('PASS: actual boot/module renderer failure, fatal WebGL explanation, no frame scheduling, retained first diagnosis and no false readiness. Constructor failure simulated; not a successful WebGL render.');
+
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 
 event('keydown',{key:'w',code:'KeyW'});

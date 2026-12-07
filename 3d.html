@@ -36,7 +36,7 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 import {adjustAltitude, flightHeight} from './flight-controls.mjs';
 import {createHumanProfile,stepHumanFear} from './human-profile.mjs';
-import {stepRoachEscape} from './roach-ai.mjs';
+import {stepRoachEscape,stepHumanEscape} from './roach-ai.mjs';
 import {moveRoachHorizontal,moveHumanHorizontal} from './horizontal-collision.mjs';
 import {resolveRoachHeight} from './vertical-collision.mjs';
 import {withinReach} from './interaction-range.mjs';
@@ -198,7 +198,10 @@ const pad=$('#pad');function steer(e){const r=pad.getBoundingClientRect(),x=(e.c
 if(humanProfile.controller==='ai'){for(const f of [...foods])if(withinReach(roach.position,f.position,.3)){scene.remove(f);foods=foods.filter(v=>v!==f);awardExperience(progress,'food:'+f.position.x+':'+f.position.z,10);score++;if(score===3&&largeDelivered)end=true}const d=dist(human.position,roach.position),mood=humanProfile.personalityId,canSee=humanCanSee(human.position,roach.position,cameraBoxes),safe=inSafeZone(roach.position);
 if(!safe&&canSee&&d<3&&!(mood==='chase'&&chaseAttack.phase==='windup')&&!(mood==='spray'&&['windup','cloud'].includes(sprayAttack.phase))){
  const sign=mood==='shy'?-1:mood==='spray'?(d<1.2?-1:d>1.8?1:0):1;
- move(human.position,(roach.position.x-human.position.x)/(d||1)*dt*.6*sign,(roach.position.z-human.position.z)/(d||1)*dt*.6*sign);
+ if(mood==='shy'){
+  const next=stepHumanEscape(human.position,roach.position,dt*.6,cameraBoxes);
+  human.position.x=next.x;human.position.z=next.z;
+ }else move(human.position,(roach.position.x-human.position.x)/(d||1)*dt*.6*sign,(roach.position.z-human.position.z)/(d||1)*dt*.6*sign);
 
 }
 if(mood==='spray'&&!end&&(!safe&&canSee||sprayAttack.phase!=='idle')){

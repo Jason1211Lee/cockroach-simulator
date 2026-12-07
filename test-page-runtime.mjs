@@ -543,7 +543,8 @@ event('keydown',{key:'d',code:'KeyD'});frames(150);event('keyup',{key:'d'});
 assert.ok(read('roach.position.x')>1.25,'same table retains ground roach route beneath it');
 element('#reset').onclick();read('human.position.set(-1.6,0,2.3);roach.position.set(-2.2,0,2.3)');frames(100);
 assert.ok(Math.abs(read('human.position.x')+1.25)<1e-9,'AI human obeys same tabletop barrier');
-assert.equal(read('humanWalkPhase'),0,'blocked AI does not walk in place');
+assert.ok(Math.abs(read('human.position.z')-2.3)>.1,'blocked shy AI moves along tabletop edge');
+assert.ok(read('humanWalkPhase')>0,'moving shy AI retains distance-based walk');
 function humanHorizontalSample(position,dx,dz,boxes){return JSON.parse(read('JSON.stringify(moveHumanHorizontal('+JSON.stringify(position)+','+dx+','+dz+','+JSON.stringify(boxes)+'))'))}
 assert.ok(Math.abs(humanHorizontalSample({x:0,y:0,z:0},10,0,[thinWall]).x-.75)<1e-9,'human uses larger body clearance');
 assert.ok(Math.abs(humanHorizontalSample({x:2,y:0,z:0},-10,0,[thinWall]).x-1.35)<1e-9,'human signed sweep blocks thin wall');
@@ -553,7 +554,7 @@ const lowBeam={min:{x:1,y:1.8,z:-1},max:{x:1.2,y:2,z:1}};
 assert.ok(humanHorizontalSample({x:0,y:0,z:0},2,0,[lowBeam]).x<1,'head clearance blocks low overhead beam');
 assert.equal(horizontalSample({x:0,y:0,z:0},2,0,[lowBeam]).x,2,'same overhead beam clears roach body');
 element('#role').value='human';element('#reset').onclick();assert.equal(read('human.position.x'),3);assert.equal(read('human.position.z'),2);
-console.log('PASS: input-driven human tabletop barrier and roach under-table route, AI collision/standing, larger body clearance, signed sweep, slide, low beam and restart. DOM/Three substitutes, no human physical simulation or real-device validation.');
+console.log('PASS: input-driven human tabletop barrier and roach under-table route, AI collision/side escape, larger body clearance, signed sweep, slide, low beam and restart. DOM/Three substitutes, no human physical simulation or real-device validation.');
 
 
 element('#role').value='human';element('#reset').onclick();
@@ -582,6 +583,35 @@ assert.deepEqual(escapeSample({x:0,y:0,z:0},{x:-1,z:0},0),{x:0,z:0});
 element('#reset').onclick();assert.equal(read('roach.position.x'),-4);assert.equal(read('roach.position.z'),3);
 console.log('PASS: AI side escape at room wall, furniture tangent steering, separation/speed limits, unchanged clear path, facing, pause/end, detection range, corner limit and restart. Local steering only; DOM/Three substitutes.');
 
+
+element('#role').value='roach';element('#type').value='fast';element('#mood').value='shy';element('#reset').onclick();
+read('human.position.set(5.7,0,0);roach.position.set(4.5,0,0)');
+const shyWallDistance=read('dist(human.position,roach.position)');frames(100);
+assert.ok(Math.abs(read('human.position.z'))>.3,'shy NPC escapes sideways instead of remaining against wall');
+assert.ok(read('dist(human.position,roach.position)')>shyWallDistance);
+assert.ok(Math.abs(read('Math.cos(human.rotation.y)'))>.9,'human faces actual sideward travel');
+const shyFrozen=read('JSON.stringify(human.position)');element('#pause').onclick();frames(20);
+assert.equal(read('JSON.stringify(human.position)'),shyFrozen);element('#pause').onclick();read('end=true');frames(20);
+assert.equal(read('JSON.stringify(human.position)'),shyFrozen);
+element('#reset').onclick();read('human.position.set(5.7,0,0);roach.position.set(0,0,0)');
+const shyDistant=read('JSON.stringify(human.position)');frames(20);assert.equal(read('JSON.stringify(human.position)'),shyDistant,'detection range unchanged');
+element('#role').value='human';element('#reset').onclick();read('human.position.set(5.7,0,0);roach.position.set(4.5,0,0)');
+const ownedHuman=read('JSON.stringify(human.position)');frames(20);assert.equal(read('JSON.stringify(human.position)'),ownedHuman,'player human is never forced to flee');
+function humanEscapeSample(position,threat,distance,boxes=[]){return JSON.parse(read('JSON.stringify(stepHumanEscape('+JSON.stringify(position)+','+JSON.stringify(threat)+','+distance+','+JSON.stringify(boxes)+'))'))}
+const humanTangent=humanEscapeSample({x:.75,y:0,z:0},{x:-.5,z:0},.1,[thinWall]);
+assert.ok(Math.abs(humanTangent.x-.75)<1e-9,'human body stays outside wall');
+assert.ok(Math.abs(humanTangent.z)>.09,'human finds tangent escape');
+assert.ok(Math.hypot(humanTangent.x-.75,humanTangent.z)<=.1+1e-9,'fallback never boosts speed');
+assert.ok(Math.hypot(humanTangent.x+.5,humanTangent.z)>1.25,'escape increases separation');
+assert.deepEqual(humanEscapeSample({x:0,y:0,z:0},{x:-1,z:0},.1),{x:.1,z:0},'free route unchanged');
+assert.deepEqual(humanEscapeSample({x:5.7,y:0,z:4.7},{x:4.7,z:3.7},.1),{x:5.7,z:4.7},'dead corner remains in bounds');
+assert.deepEqual(humanEscapeSample({x:0,y:0,z:0},{x:0,z:0},.1),{x:0,z:0},'coincident origin stays finite');
+assert.deepEqual(humanEscapeSample({x:0,y:0,z:0},{x:-1,z:0},0),{x:0,z:0});
+const beamEscape=humanEscapeSample({x:.75,y:0,z:0},{x:-.5,z:0},.1,[lowBeam]);
+assert.ok(Math.abs(beamEscape.x-.75)<1e-9,'escape uses human head clearance');
+assert.ok(Math.abs(beamEscape.z)>.09);
+element('#reset').onclick();assert.equal(read('human.position.x'),3);assert.equal(read('human.position.z'),2);
+console.log('PASS: shy human wall and tabletop side escape, collision/body/head clearance, separation and speed cap, heading/walk, pause/end/reset, range and player ownership. Local steering, DOM/Three substitutes; no rendered gameplay.');
 
 assert.equal(element('#quality').value,'low');assert.equal(read('renderer.pixelRatio'),1,'low is initial rendering cap');
 const qualityGameState=read('JSON.stringify([hp,score,progress,flight,cool,human.position,roach.position,yaw,pitch])');

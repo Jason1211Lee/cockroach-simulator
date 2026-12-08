@@ -242,7 +242,7 @@ element('#reset').onclick();now+=120000;
 read('roach.position.set(human.position.x,0,human.position.z)');element('#act').onclick();
 assert.equal(read('score'),0);assert.equal(read('end'),true,'cannot score after deadline before next render');
 now+=5000;element('#reset').onclick();slowFrame(100);assert.ok(Math.abs(read('huntRemaining')-119.9)<1e-8,'reset starts a new clock');
-read('syncHunt(huntLast-50)');slowFrame(100);assert.ok(Math.abs(read('huntRemaining')-119.8)<1e-8,'older frame timestamp cannot rewind clock');
+read('syncActiveTime(activeLast-50)');slowFrame(100);assert.ok(Math.abs(read('huntRemaining')-119.8)<1e-8,'older frame timestamp cannot rewind clock');
 
 
 // Held altitude input: actual page handlers and frame loop, using DOM/Three substitutes.
@@ -664,6 +664,40 @@ startupEvents.error();startupEvents.unhandledrejection();startup.gameBoot.ready(
 assert.equal(element('#boot-message').textContent,webglFailureMessage,'generic events cannot overwrite first fatal diagnosis');
 assert.equal(element('#boot-panel').hidden,false,'late ready cannot hide WebGL failure');
 console.log('PASS: actual boot/module renderer failure, fatal WebGL explanation, no frame scheduling, retained first diagnosis and no false readiness. Constructor failure simulated; not a successful WebGL render.');
+
+startFlight();
+for(let i=0;i<50;i++)slowFrame(100);
+assert.equal(read('flight'),0,'5 seconds of flight expires at 10 FPS');
+assert.ok(Math.abs(read('cool')-3)<1e-8,'8 second cooldown uses real elapsed time');
+for(let i=0;i<30;i++)slowFrame(100);assert.equal(read('cool'),0);
+startFlight();now+=20;element('#pause').onclick();
+assert.ok(Math.abs(read('flight')-4.98)<1e-8,'pause accounts for time since last frame');
+const pausedFlight=read('flight'),pausedCool=read('cool');now+=60000;element('#pause').onclick();slowFrame(100);
+assert.ok(Math.abs(read('flight')-(pausedFlight-.1))<1e-8,'paused minute excluded without frames');
+assert.ok(Math.abs(read('cool')-(pausedCool-.1))<1e-8);
+startFlight();now+=9000;element('#act').onclick();
+assert.equal(read('flight'),5,'action synchronizes expired cooldown before next frame and starts a fresh flight');
+assert.equal(read('cool'),8);
+startFlight();slowFrame(1000);element('#act').onclick();assert.equal(read('flight'),0);
+assert.ok(Math.abs(read('cool')-7)<1e-8,'manual landing retains cooldown');
+startFlight();slowFrame(9000);assert.equal(read('flight'),0);assert.equal(read('cool'),0,'long active stall expires timers');
+startFlight();event('blur');const backgroundTimers=read('JSON.stringify([flight,cool])');slowFrame(60000);
+assert.equal(read('JSON.stringify([flight,cool])'),backgroundTimers,'blur freezes timers');
+element('#pause').onclick();read('end=true');const endedTimers=read('JSON.stringify([flight,cool])');slowFrame(10000);
+assert.equal(read('JSON.stringify([flight,cool])'),endedTimers,'end freezes timers');
+element('#reset').onclick();assert.equal(read('flight'),0);assert.equal(read('cool'),0);
+startFlight();holdAltitude('#rise',81);const expiryAltitude=read('altitude');now+=5000;
+element('#rise').onclick();assert.equal(read('flight'),0);assert.equal(read('altitudeHolds.size'),0);
+assert.equal(read('altitude'),expiryAltitude,'altitude input cannot extend expired flight between frames');
+startFlight();slowFrame(100);const beforeOldTimestamp=read('flight');
+read('syncActiveTime(activeLast-50)');slowFrame(100);
+assert.ok(Math.abs(read('flight')-(beforeOldTimestamp-.1))<1e-8,'old timestamps cannot rewind flight clock');
+element('#role').value='human';element('#reset').onclick();
+read('roach.position.set(human.position.x,0,human.position.z)');element('#act').onclick();assert.equal(read('score'),1);
+now+=1000;read('roach.position.set(human.position.x,0,human.position.z)');element('#act').onclick();
+assert.equal(read('score'),2,'human shared action cooldown expires before next frame');
+element('#reset').onclick();
+console.log('PASS: flight/cooldown at 10 FPS, active stalls, action before frame, pause between frames, background/end freeze, manual landing and reset. Simulated monotonic clock, no device timing or flight render test.');
 
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 

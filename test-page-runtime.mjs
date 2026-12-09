@@ -699,6 +699,22 @@ assert.equal(read('score'),2,'human shared action cooldown expires before next f
 element('#reset').onclick();
 console.log('PASS: flight/cooldown at 10 FPS, active stalls, action before frame, pause between frames, background/end freeze, manual landing and reset. Simulated monotonic clock, no device timing or flight render test.');
 
+element('#role').value='roach';element('#type').value='fast';element('#mood').value='spray';spraySetup();
+for(let i=0;i<8;i++)slowFrame(100);
+assert.equal(read('sprayAttack.phase'),'cloud','spray warning expires after .8 active seconds at 10 FPS');
+for(let i=0;i<30;i++)slowFrame(100);
+assert.equal(read('sprayAttack.phase'),'recovery','cloud expires after 3 active seconds at 10 FPS');
+assert.equal(read('hp'),70,'low FPS does not delay damage immunity or add burst hits');
+read('roach.position.z-=3');for(let i=0;i<40;i++)slowFrame(100);
+assert.equal(read('sprayAttack.phase'),'idle','recovery expires after 4 active seconds');
+spraySetup();const noRetroactiveDamage=read('hp');slowFrame(5000);
+assert.equal(read('sprayAttack.phase'),'recovery');assert.equal(read('hp'),noRetroactiveDamage,'expired cloud cannot damage after an active stall');
+spraySetup();slowFrame(200);now+=20;element('#pause').onclick();
+const pendingSprayBeforePause=read('sprayAttack.remaining');now+=60000;element('#pause').onclick();slowFrame(100);
+assert.ok(Math.abs(read('sprayAttack.remaining')-(pendingSprayBeforePause-.12))<1e-8,'pre-pause partial time retained, paused minute excluded');
+element('#reset').onclick();assert.equal(read('pendingSprayTime'),0);
+console.log('PASS: real-time spray warning/cloud/recovery at 10 FPS, three damage ticks, no expired-cloud retroactive damage, partial-frame pause and reset. Simulated clock/DOM, no WebGL or device test.');
+
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 
 event('keydown',{key:'w',code:'KeyW'});

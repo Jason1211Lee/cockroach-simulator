@@ -17,3 +17,15 @@ const fixed=createSprayAttack();stepSprayAttack(fixed,.1,a,p);
 for(let i=0;i<8;i++)stepSprayAttack(fixed,.1,a,{x:4,y:0,z:4});
 assert.deepEqual(fixed.target,target,'warning target does not track player');
 console.log('PASS: 0.8s warning, 3s cloud, three 1s damage ticks, 4s recovery, fixed target and height/radius limits.');
+
+const stalled=createSprayAttack();stepSprayAttack(stalled,0,a,p);
+assert.equal(stepSprayAttack(stalled,5,a,p).damage,false,'expired cloud does not replay damage');
+assert.equal(stalled.phase,'recovery');assert.ok(Math.abs(stalled.remaining-2.8)<1e-9,'phase overshoot carries into recovery');
+stepSprayAttack(stalled,2.8,a,p);assert.equal(stalled.phase,'idle');assert.equal(stalled.target,null);
+const entireCycle=createSprayAttack();stepSprayAttack(entireCycle,0,a,p);
+assert.equal(stepSprayAttack(entireCycle,100,a,p).damage,false);assert.equal(entireCycle.phase,'idle','one large update cannot start another attack');
+const partial=createSprayAttack();stepSprayAttack(partial,0,a,p);
+assert.equal(stepSprayAttack(partial,1.3,a,p).damage,true);assert.equal(partial.phase,'cloud');
+assert.ok(Math.abs(partial.remaining-2.5)<1e-9,'warning overshoot is deducted from cloud lifetime');
+const beforeNegative=JSON.stringify(partial);stepSprayAttack(partial,-1,a,p);assert.equal(JSON.stringify(partial),beforeNegative,'negative dt cannot rewind');
+console.log('PASS: multi-phase elapsed carryover, remaining live cloud, no expired-cloud damage or same-step retrigger, and negative-time guard.');

@@ -460,12 +460,12 @@ element('#pause').onclick();frames(10);
 assert.ok(read('humanRig.arms[1].rotation.x')>raisedArm,'arm swings forward near end of warning');
 assert.equal(read('hp'),100);frames(2);
 assert.equal(read('chaseAttack.phase'),'recovery');assert.equal(read('hp'),80);
-assert.ok(Math.abs(read('humanRig.arms[1].rotation.x')-1.2)<1e-9,'impact gesture at existing strike boundary');
+assert.ok(read('humanRig.arms[1].rotation.x')>1&&read('humanRig.arms[1].rotation.x')<=1.2,'impact gesture advances into recovery by actual elapsed overshoot');
 frames(20);assert.ok(Math.abs(read('humanRig.arms[1].rotation.x'))<=.45*.65,'arm returns to walking after recovery gesture');
 assert.equal(read('hp'),80,'gesture adds no extra hit');
 chaseSetup();read('roach.position.z-=1');frames(38);
 assert.equal(read('hp'),100,'visible swing still misses an evaded fixed target');
-assert.ok(Math.abs(read('humanRig.arms[1].rotation.x')-1.2)<1e-9);
+assert.ok(read('humanRig.arms[1].rotation.x')>1&&read('humanRig.arms[1].rotation.x')<=1.2);
 element('#reset').onclick();assert.equal(read('humanRig.arms[1].rotation.x'),0,'restart clears gesture');
 element('#mood').value='shy';element('#mood').onchange();frames(1);assert.equal(read('humanRig.slipper.visible'),false);
 element('#mood').value='spray';element('#mood').onchange();frames(1);assert.equal(read('humanRig.slipper.visible'),false);
@@ -714,6 +714,18 @@ const pendingSprayBeforePause=read('sprayAttack.remaining');now+=60000;element('
 assert.ok(Math.abs(read('sprayAttack.remaining')-(pendingSprayBeforePause-.12))<1e-8,'pre-pause partial time retained, paused minute excluded');
 element('#reset').onclick();assert.equal(read('pendingSprayTime'),0);
 console.log('PASS: real-time spray warning/cloud/recovery at 10 FPS, three damage ticks, no expired-cloud retroactive damage, partial-frame pause and reset. Simulated clock/DOM, no WebGL or device test.');
+
+element('#role').value='roach';element('#type').value='fast';element('#mood').value='chase';chaseSetup();
+for(let i=0;i<6;i++)slowFrame(100);
+assert.equal(read('chaseAttack.phase'),'recovery','0.6s chase warning ends at 10 FPS');assert.equal(read('hp'),80);
+read('roach.position.z-=3');for(let i=0;i<15;i++)slowFrame(100);
+assert.equal(read('chaseAttack.phase'),'idle','1.5s recovery ends at 10 FPS');assert.equal(read('hp'),80);
+chaseSetup();slowFrame(5000);assert.equal(read('chaseAttack.phase'),'idle');assert.equal(read('hp'),100,'stale strike is not replayed after stall');
+chaseSetup();slowFrame(200);now+=20;element('#pause').onclick();const chaseBeforePause=read('chaseAttack.remaining');
+now+=60000;element('#pause').onclick();slowFrame(100);
+assert.ok(Math.abs(read('chaseAttack.remaining')-(chaseBeforePause-.12))<1e-8,'partial active time retained; pause excluded');
+element('#reset').onclick();assert.equal(read('pendingChaseTime'),0);
+console.log('PASS: chase warning/recovery at 10 FPS, one damage event, expired strike skipped, partial-frame pause and reset. Simulated clock/DOM, no rendered or device validation.');
 
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 

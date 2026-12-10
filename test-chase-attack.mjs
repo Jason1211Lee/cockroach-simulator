@@ -14,3 +14,18 @@ stepChaseAttack(s,.1,a,p);assert.equal(s.phase,'idle');
 assert.equal(stepChaseAttack(s,.016,a,p).started,true);
 assert.equal(createChaseAttack().target,null);
 console.log('PASS: range and height trigger, fixed target, 0.6s warning, single strike, 1.5s recovery and fresh state.');
+
+const crossed=createChaseAttack();stepChaseAttack(crossed,0,a,p);
+assert.deepEqual(stepChaseAttack(crossed,.7,a,p).strike,{x:.5,y:0,z:0});
+assert.ok(Math.abs(crossed.remaining-1.4)<1e-9,'windup overshoot carries into recovery');
+assert.equal(stepChaseAttack(crossed,.1,a,p).strike,null,'strike emitted once');
+const missed=createChaseAttack();stepChaseAttack(missed,0,a,p);
+assert.equal(stepChaseAttack(missed,.8,a,p).strike,null,'no strike after visible impact window');
+assert.ok(Math.abs(missed.remaining-1.3)<1e-9);
+const stalled=createChaseAttack();stepChaseAttack(stalled,0,a,p);
+assert.equal(stepChaseAttack(stalled,100,a,p).strike,null);assert.equal(stalled.phase,'idle');assert.equal(stalled.target,null);
+assert.equal(stepChaseAttack(stalled,0,a,p).started,true,'new attack needs another update');
+const guard=createChaseAttack();stepChaseAttack(guard,0,a,p);const beforeGuard=JSON.stringify(guard);
+stepChaseAttack(guard,-1,a,p);assert.equal(JSON.stringify(guard),beforeGuard);
+stepChaseAttack(guard,NaN,a,p);assert.equal(JSON.stringify(guard),beforeGuard);
+console.log('PASS: elapsed phase carryover, single impact event, missed impact window, no stalled-frame replay/retrigger and invalid-time guard.');

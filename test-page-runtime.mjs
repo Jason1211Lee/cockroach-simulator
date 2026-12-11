@@ -727,6 +727,26 @@ assert.ok(Math.abs(read('chaseAttack.remaining')-(chaseBeforePause-.12))<1e-8,'p
 element('#reset').onclick();assert.equal(read('pendingChaseTime'),0);
 console.log('PASS: chase warning/recovery at 10 FPS, one damage event, expired strike skipped, partial-frame pause and reset. Simulated clock/DOM, no rendered or device validation.');
 
+function fearPose(){return read('JSON.stringify([humanRig.head.rotation.x,humanRig.torso.rotation.x,humanRig.arms.map(j=>j.rotation.z)])')}
+fearScenario('shy');const fearRoot=read('JSON.stringify([human.position,human.rotation])');frames(20);
+assert.ok(read('humanRig.arms[1].rotation.z')>0,'fear raises arms outward');
+assert.ok(read('humanRig.arms[0].rotation.z')<0,'arms react on opposite sides');
+assert.ok(read('humanRig.head.rotation.x')<0);assert.ok(read('humanRig.torso.rotation.x')<0);
+assert.equal(read('JSON.stringify([human.position,human.rotation])'),fearRoot,'visual recoil never moves player root');
+const fearPoseByPersonality={};
+for(const mood of ['shy','chase','spray']){fearScenario(mood);frames(20);fearPoseByPersonality[mood]=read('humanRig.arms[1].rotation.z');}
+assert.ok(fearPoseByPersonality.shy>fearPoseByPersonality.spray&&fearPoseByPersonality.spray>fearPoseByPersonality.chase,'same rig reacts according to existing fear rates');
+fearScenario();read('humanFear=80');frames(1);const fearfulPose=fearPose();
+assert.ok(read('humanRig.arms[1].rotation.z')>.5);
+element('#pause').onclick();frames(20);assert.equal(fearPose(),fearfulPose,'pause freezes emotion pose');
+element('#pause').onclick();read('end=true');frames(20);assert.equal(fearPose(),fearfulPose,'end freezes emotion pose');
+element('#reset').onclick();assert.equal(fearPose(),'[0,0,[0,0]]','restart clears all fear pose offsets');
+fearScenario();read('humanFear=80');frames(1);const emotionArm=read('humanRig.arms[1].rotation.z');
+read('roach.position.set(4,0,3)');frames(20);assert.ok(read('humanRig.arms[1].rotation.z')<emotionArm,'retreat recovers pose');
+element('#role').value='roach';element('#mood').value='chase';element('#reset').onclick();frames(1);
+assert.equal(fearPose(),'[0,0,[0,0]]','player fear offsets never leak into NPC chase pose');
+console.log('PASS: fear-driven head/torso/arm offsets, shared rig personality rates, root control preservation, recovery, pause/end, reset and AI role isolation. Transform checks only; no rendered emotion or mesh-intersection validation.');
+
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 
 event('keydown',{key:'w',code:'KeyW'});

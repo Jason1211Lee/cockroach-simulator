@@ -747,6 +747,24 @@ element('#role').value='roach';element('#mood').value='chase';element('#reset').
 assert.equal(fearPose(),'[0,0,[0,0]]','player fear offsets never leak into NPC chase pose');
 console.log('PASS: fear-driven head/torso/arm offsets, shared rig personality rates, root control preservation, recovery, pause/end, reset and AI role isolation. Transform checks only; no rendered emotion or mesh-intersection validation.');
 
+function wingPose(){return read('JSON.stringify([wingPhase,roachWings.map(w=>[w.visible,w.rotation.z])])')}
+element('#role').value='roach';element('#type').value='fast';element('#reset').onclick();frames(1);
+assert.equal(read('roachWings.length'),2);assert.equal(read('roachWings.every(w=>!w.visible)'),true,'ground type has no flight wings');
+startFlight();const airborneRoot=read('JSON.stringify([roach.position.x,roach.position.z,roach.rotation])');frames(1);
+assert.equal(read('roachWings.every(w=>w.visible)'),true,'takeoff opens placeholder wings');
+assert.equal(read('JSON.stringify([roach.position.x,roach.position.z,roach.rotation])'),airborneRoot,'wing animation does not steer or propel actor');
+const wingBeforeFlap=wingPose();frames(2);assert.notEqual(wingPose(),wingBeforeFlap,'flying wings animate');
+assert.ok(Math.abs(read('roachWings[0].rotation.z+roachWings[1].rotation.z'))<1e-9,'paired wing rotations mirror');
+element('#pause').onclick();const wingPaused=wingPose();frames(20);assert.equal(wingPose(),wingPaused,'pause freezes flap');
+element('#pause').onclick();read('end=true');const wingEnded=wingPose();frames(20);assert.equal(wingPose(),wingEnded,'end freezes flap');
+startFlight();frames(2);element('#act').onclick();frames(1);assert.equal(read('roachWings.every(w=>!w.visible)'),true,'manual landing hides wings');
+startFlight();slowFrame(5000);assert.equal(read('roachWings.every(w=>!w.visible)'),true,'flight expiry hides wings');
+startFlight();frames(2);element('#reset').onclick();assert.equal(read('wingPhase'),0);assert.equal(read('roachWings.every(w=>!w.visible)'),true,'restart clears wing state');
+for(const wingType of ['fast','agile']){element('#type').value=wingType;element('#type').onchange();frames(1);assert.equal(read('roachWings.every(w=>!w.visible)'),true);}
+element('#role').value='human';element('#type').value='fly';element('#reset').onclick();frames(1);
+assert.equal(read('roachWings.every(w=>!w.visible)'),true,'ground-only AI roach does not display player flight animation');
+console.log('PASS: two placeholder wings, flight-only visibility, mirrored flap, no actor propulsion, pause/end, landing/expiry, reset and role/type isolation. Transform substitutes; no rendered wing anatomy or visual acceptance.');
+
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 
 event('keydown',{key:'w',code:'KeyW'});

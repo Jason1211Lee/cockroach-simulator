@@ -65,6 +65,21 @@ const cameraBoxes=[];
 function box(x,y,z,w,h,d,c){if(w>.2||d>.2||h>.2)cameraBoxes.push({min:{x:x-w/2,y:y-h/2,z:z-d/2},max:{x:x+w/2,y:y+h/2,z:z+d/2}});const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c,roughness:.65}));m.position.set(x,y,z);scene.add(m);return m}box(0,-.1,0,12,.2,10,'#99938b');for(let x=-6;x<=6;x++)box(x,.002,0,.015,.005,10,'#ccc9be');for(let z=-5;z<=5;z++)box(0,.002,z,12,.005,.015,'#ccc9be');box(0,1.6,-5,12,3.2,.1,'#d9d5c8');box(-6,1.6,0,.1,3.2,10,'#d9d5c8');box(6,1.6,0,.1,3.2,10,'#d9d5c8');const obstacles=[{x:-3,z:-3,w:4,d:1.4},{x:3,z:-3,w:2,d:1.4},{x:0,z:0,w:2,d:1.4}];obstacles.forEach(o=>{box(o.x,.55,o.z,o.w,1.1,o.d,'#596b62');box(o.x,1.14,o.z,o.w+.1,.08,o.d+.1,'#e2dccd')});for(const x of [-.8,.8])for(const z of [1.8,2.8])box(x,.45,z,.08,.9,.08,'#5c4332');box(0,.95,2.3,2,.1,1.4,'#8b6545');
 function ell(group,x,y,z,a,b,c,color){const m=new T.Mesh(new T.SphereGeometry(1,12,8),new T.MeshStandardMaterial({color}));m.scale.set(a,b,c);m.position.set(x,y,z);group.add(m);return m}
 const roach=new T.Group();ell(roach,0,.07,0,.09,.055,.17,'#603420');ell(roach,0,.09,-.14,.07,.05,.07,'#432515');for(const side of [-1,1])for(let j=0;j<3;j++){const leg=new T.Mesh(new T.CylinderGeometry(.008,.008,.19,5),new T.MeshStandardMaterial({color:'#704e2f'}));leg.rotation.z=side*1.2;leg.position.set(side*.12,.04,(j-1)*.11);roach.add(leg)}for(const side of [-1,1]){const points=[new T.Vector3(side*.03,.1,-.18),new T.Vector3(side*.13,.12,-.4)];roach.add(new T.Line(new T.BufferGeometry().setFromPoints(points),new T.LineBasicMaterial({color:'#302217'})))}scene.add(roach);
+// Stylized placeholder wings: flight feedback, not species anatomy or aerodynamics.
+const roachWings=[];let wingPhase=0;
+for(const side of [-1,1]){
+ const hinge=new T.Group();hinge.position.set(side*.04,.11,0);
+ ell(hinge,side*.14,0,.035,.18,.008,.2,'#b8a078');
+ hinge.visible=false;roach.add(hinge);roachWings.push(hinge);
+}
+function updateRoachWings(dt=0){
+ const flying=$('#role').value==='roach'&&$('#type').value==='fly'&&flight>0;
+ if(flying&&!paused&&!end)wingPhase=(wingPhase+dt*35)%(Math.PI*2);
+ roachWings.forEach((hinge,i)=>{
+  hinge.visible=flying;
+  hinge.rotation.z=(i===0?-1:1)*(.35+Math.sin(wingPhase)*.45);
+ });
+}
 const human=new T.Group();const humanRig={head:ell(human,0,1.65,0,.15,.19,.15,'#bf987b'),torso:ell(human,0,1.1,0,.24,.4,.15,'#698ba2'),legs:[],arms:[],slipper:null};let humanWalkPhase=0;
 for(const side of [-1,1]){
  const hip=new T.Group();hip.position.set(side*.13,.88,0);ell(hip,0,-.44,0,.09,.44,.1,'#313c48');human.add(hip);humanRig.legs.push(hip);
@@ -117,7 +132,7 @@ let runtimeFailed=false;
 let pendingSprayTime=0,pendingChaseTime=0;let huntRemaining=120,activeLast=performance.now();
 let largeFood=null,carrying=false,largeDelivered=false;
 let lookPointer=null,lookX=0,lookY=0,pitch=.4;let progress=createProgress();let paused=false;let altitude=.8;const altitudeHolds=new Map();let axis={x:0,z:0},pointer=null;let keys=new Set(),yaw=0,p,score,end,cool=0,damageCooldown=0,flight=0,hp=100,foods=[];const $=s=>document.querySelector(s),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);function clearMovement(){altitudeHolds.clear();lookPointer=null;keys.clear();axis={x:0,z:0};pointer=null}
-function reset(){if(runtimeFailed)return;humanFear=0;humanProfile=createHumanProfile({personalityId:$('#mood').value,controller:$('#role').value==='human'?'player':'ai'});huntRemaining=120;activeLast=performance.now();pendingSprayTime=0;pendingChaseTime=0;sprayAttack=createSprayAttack();sprayWarning.visible=false;sprayCloud.visible=false;chaseAttack=createChaseAttack();attackMarker.visible=false;$('#threat').textContent='';if(largeFood)scene.remove(largeFood);largeFood=box(4,.08,2,.2,.16,.2,'#ee8b3e');largeFood.scale.set(1.5,1,1.5);carrying=false;largeDelivered=false;progress=createProgress();paused=false;$('#pause').textContent='暫停';clearMovement();$('#feedback').textContent='選擇角色後開始探索。';altitude=.8;p={x:-4,z:3};human.position.set(3,0,2);human.rotation.y=0;updateHumanWalk(0);updateHumanChasePose();updateHumanFearPose();roach.position.set(-4,0,3);for(const f of foods)scene.remove(f);foods=[[-4,-1],[4,-1],[3,3]].map(([x,z])=>{const f=box(x,.045,z,.12,.08,.12,'#f0cb65');return f});score=0;end=false;hp=100;cool=0;damageCooldown=0;flight=0;yaw=0;pitch=.4;updateActionControls()}reset();function move(o,dx,dz){const next=(o===roach.position?moveRoachHorizontal:moveHumanHorizontal)(o,dx,dz,cameraBoxes);o.x=next.x;o.z=next.z}
+function reset(){if(runtimeFailed)return;humanFear=0;humanProfile=createHumanProfile({personalityId:$('#mood').value,controller:$('#role').value==='human'?'player':'ai'});huntRemaining=120;activeLast=performance.now();pendingSprayTime=0;pendingChaseTime=0;sprayAttack=createSprayAttack();sprayWarning.visible=false;sprayCloud.visible=false;chaseAttack=createChaseAttack();attackMarker.visible=false;$('#threat').textContent='';if(largeFood)scene.remove(largeFood);largeFood=box(4,.08,2,.2,.16,.2,'#ee8b3e');largeFood.scale.set(1.5,1,1.5);carrying=false;largeDelivered=false;progress=createProgress();paused=false;$('#pause').textContent='暫停';clearMovement();$('#feedback').textContent='選擇角色後開始探索。';altitude=.8;p={x:-4,z:3};human.position.set(3,0,2);human.rotation.y=0;updateHumanWalk(0);updateHumanChasePose();updateHumanFearPose();roach.position.set(-4,0,3);for(const f of foods)scene.remove(f);foods=[[-4,-1],[4,-1],[3,3]].map(([x,z])=>{const f=box(x,.045,z,.12,.08,.12,'#f0cb65');return f});score=0;end=false;hp=100;cool=0;damageCooldown=0;flight=0;yaw=0;pitch=.4;wingPhase=0;updateRoachWings();updateActionControls()}reset();function move(o,dx,dz){const next=(o===roach.position?moveRoachHorizontal:moveHumanHorizontal)(o,dx,dz,cameraBoxes);o.x=next.x;o.z=next.z}
 function actionFeedback(text){$('#feedback').textContent=text;updateActionControls()}
 function carryFood(){
  if(paused||end||$('#role').value!=='roach')return;
@@ -239,7 +254,7 @@ if(!end){
  if(humanProfile.controller==='ai'&&Math.hypot(dx,dz)>1e-6)human.rotation.y=Math.atan2(-dx,-dz);
 }
 }
-updateHumanChasePose();updateHumanFearPose();
+updateHumanChasePose();updateHumanFearPose();updateRoachWings(dt);
 attackMarker.visible=humanProfile.controller==='ai'&&humanProfile.personalityId==='chase'&&!end&&(chaseAttack.phase==='windup'||chaseAttack.phase==='recovery'&&chaseAttack.remaining>1.5-CHASE_IMPACT_WINDOW);
 if(attackMarker.visible)attackMarker.position.set(chaseAttack.target.x,.025,chaseAttack.target.z);
 $('#threat').textContent=attackMarker.visible&&chaseAttack.phase==='windup'?'拖鞋預警 '+chaseAttack.remaining.toFixed(1)+' 秒：離開橘色落點！':'';

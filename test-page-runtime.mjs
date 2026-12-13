@@ -765,6 +765,26 @@ element('#role').value='human';element('#type').value='fly';element('#reset').on
 assert.equal(read('roachWings.every(w=>!w.visible)'),true,'ground-only AI roach does not display player flight animation');
 console.log('PASS: two placeholder wings, flight-only visibility, mirrored flap, no actor propulsion, pause/end, landing/expiry, reset and role/type isolation. Transform substitutes; no rendered wing anatomy or visual acceptance.');
 
+element('#role').value='roach';element('#type').value='fast';element('#mood').value='spray';spraySetup();
+assert.equal(read('humanRig.sprayer.visible'),true);assert.equal(read('humanRig.slipper.visible'),false);
+assert.equal(read('humanRig.sprayer.children.length'),2,'placeholder can and nozzle attached to hand');
+frames(25);assert.ok(read('humanRig.arms[1].rotation.x')>.5,'arm raises during spray warning');assert.equal(read('hp'),100);
+element('#pause').onclick();const frozenSprayPose=read('humanRig.arms[1].rotation.x');frames(20);
+assert.equal(read('humanRig.arms[1].rotation.x'),frozenSprayPose,'pause freezes spray arm');
+element('#pause').onclick();frames(26);assert.equal(read('sprayAttack.phase'),'cloud');
+assert.equal(read('humanRig.arms[1].rotation.x'),1.15);assert.equal(read('hp'),90,'gesture adds no early or extra damage');
+frames(188);assert.equal(read('sprayAttack.phase'),'recovery');
+assert.ok(read('humanRig.arms[1].rotation.x')>1,'arm begins lowering at cloud expiry');
+frames(20);assert.ok(Math.abs(read('humanRig.arms[1].rotation.x'))<=.45*.65,'after return gesture walking pose resumes');
+spraySetup();read('roach.position.z-=2');frames(51);assert.equal(read('hp'),100,'visible gesture still misses an evaded cloud');
+assert.equal(read('humanRig.arms[1].rotation.x'),1.15);
+read('end=true');const endedSprayArm=read('humanRig.arms[1].rotation.x');frames(20);assert.equal(read('humanRig.arms[1].rotation.x'),endedSprayArm);
+element('#reset').onclick();assert.equal(read('humanRig.arms[1].rotation.x'),0,'restart clears spray pose');
+for(const sprayOtherMood of ['shy','chase']){element('#mood').value=sprayOtherMood;element('#reset').onclick();frames(1);assert.equal(read('humanRig.sprayer.visible'),false);}
+element('#role').value='human';element('#mood').value='spray';element('#reset').onclick();frames(1);
+assert.equal(read('humanRig.sprayer.visible'),false,'player human never receives NPC spray gesture or prop');
+console.log('PASS: spray can/nozzle, warning raise, cloud hold, recovery return, original damage/evade, pause/end/reset and personality/controller prop isolation. Transform substitutes; no rendered pose or nozzle alignment validation.');
+
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 
 event('keydown',{key:'w',code:'KeyW'});

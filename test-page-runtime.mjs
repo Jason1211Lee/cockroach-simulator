@@ -21,6 +21,34 @@ function frames(n){for(let i=0;i<n;i++){now+=16;scheduled(now)}}
 function event(k,e={}){for(const fn of events[k]??[])fn(e)}
 assert.equal(read('hp'),100);assert.equal(read('foods.length'),3);assert.ok(scheduled);
 
+// The same species/build selection describes the player or the AI target.
+const originalRoach=read('roach');
+for(const role of ['roach','human']){
+ element('#role').value=role;
+ for(const [type,species,name] of [['fast','german','德國蟑螂'],['agile','german','德國蟑螂'],['fly','american','美洲蟑螂']]){
+  element('#type').value=type;element('#type').onchange();
+  assert.equal(read('roachProfile.speciesId'),species);
+  assert.equal(read('roachProfile.controller'),role==='roach'?'player':'ai');
+  assert.equal(read('roachProfile.canFly'),type==='fly');
+  assert.equal(read('roach'),originalRoach,'selection must not claim or replace the shared placeholder model');
+  assert.ok(element('#species-info').textContent.includes(name));
+  assert.ok(element('#species-info').textContent.includes(role==='roach'?'玩家':'AI 目標'));
+  assert.match(element('#species-info').textContent,/共用暫代模型/);
+  if(role==='roach'&&type!=='fly'){
+   read('awardExperience(progress, "profile-test", 80)');
+   element('#act').onclick();assert.equal(read('flight'),0,'ground species remains grounded after level 3');
+  }
+ }
+}
+element('#role').value='roach';element('#type').value='fly';element('#reset').onclick();
+element('#act').onclick();frames(1);assert.ok(read('flight')>0);
+element('#type').value='agile';element('#type').onchange();
+assert.equal(read('flight'),0);assert.equal(read('cool'),0);assert.equal(read('progress.xp'),0);
+assert.equal(read('roachWings.every(w=>!w.visible)'),true);assert.equal(element('#rise').disabled,true);
+for(const [type,label] of [['fast','德國參考・疾走'],['agile','德國參考・靈巧'],['fly','美洲參考・飛行']])assert.ok(html.includes('value="'+type+'">'+label+'</option>'));
+element('#type').value='fast';element('#reset').onclick();
+console.log('PASS: species selection for player/AI, honest placeholder labels, ground capability after level 3 and flight-to-ground restart cleanup. DOM/Three substitutes only.');
+
 element('#scare').onclick();assert.equal(read('progress.xp'),0,'distant scare gives no XP');
 read('human.position.set(roach.position.x+.5,0,roach.position.z)');
 element('#scare').onclick();assert.equal(read('progress.xp'),20);

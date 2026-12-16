@@ -813,6 +813,48 @@ element('#role').value='human';element('#mood').value='spray';element('#reset').
 assert.equal(read('humanRig.sprayer.visible'),false,'player human never receives NPC spray gesture or prop');
 console.log('PASS: spray can/nozzle, warning raise, cloud hold, recovery return, original damage/evade, pause/end/reset and personality/controller prop isolation. Transform substitutes; no rendered pose or nozzle alignment validation.');
 
+// Actual page movement drives all six placeholder leg pivots.
+element('#role').value='roach';element('#type').value='fast';element('#mood').value='shy';element('#reset').onclick();
+assert.equal(read('roachLegs.length'),6);
+assert.equal(read('roachWalkPhase'),0);assert.equal(read('roachLegs.every(l=>l.hip.rotation.y===0)'),true);
+const legRootBefore=read('JSON.stringify([roach.position,roach.rotation])');
+frames(3);assert.equal(read('roachWalkPhase'),0,'idle cannot animate walking');
+assert.equal(read('JSON.stringify([roach.position,roach.rotation])'),legRootBefore,'idle animation must not move actor');
+const walkStart=read('({x:roach.position.x,z:roach.position.z})');
+event('keydown',{key:'w',code:'KeyW'});frames(1);
+const walkDistance=read('Math.hypot(roach.position.x-('+walkStart.x+'),roach.position.z-('+walkStart.z+'))');
+assert.ok(walkDistance>0);assert.ok(Math.abs(read('roachWalkPhase')-walkDistance*32)<1e-9,'phase tracks resolved travel distance');
+const legAngles=read('roachLegs.map(l=>l.hip.rotation.y)');
+assert.ok(Math.abs(legAngles[0])>0);assert.equal(legAngles[0],legAngles[2]);assert.equal(legAngles[0],legAngles[4]);
+assert.equal(legAngles[1],legAngles[3]);assert.equal(legAngles[1],legAngles[5]);assert.equal(legAngles[0],-legAngles[1]);
+element('#pause').onclick();const gaitPaused=read('JSON.stringify([roachWalkPhase,roachLegs.map(l=>l.hip.rotation.y)])');frames(10);
+assert.equal(read('JSON.stringify([roachWalkPhase,roachLegs.map(l=>l.hip.rotation.y)])'),gaitPaused,'pause freezes gait');
+element('#pause').onclick();frames(1);assert.equal(read('roachWalkPhase'),0,'released input returns neutral pose');
+read('roach.position.set(-5.7,0,3);roach.rotation.y=Math.PI/2;yaw=Math.PI/2');
+event('keydown',{key:'w',code:'KeyW'});frames(2);event('keyup',{key:'w'});
+assert.equal(read('roach.position.x'),-5.7);assert.equal(read('roachWalkPhase'),0,'held movement at wall cannot animate blocked actor');
+for(const gaitType of ['fast','agile','fly']){
+ element('#type').value=gaitType;element('#reset').onclick();event('keydown',{key:'w',code:'KeyW'});frames(1);event('keyup',{key:'w'});
+ assert.ok(read('roachWalkPhase')>0,'each build walks on ground');
+}
+element('#act').onclick();assert.equal(read('roachWalkPhase'),0,'takeoff immediately clears ground gait');
+event('keydown',{key:'w',code:'KeyW'});frames(30);event('keyup',{key:'w'});
+assert.ok(read('roach.position.y')>.4);assert.equal(read('roachLegs.every(l=>l.hip.rotation.y===0)'),true,'no walking cycle in flight');
+element('#act').onclick();event('keydown',{key:'w',code:'KeyW'});frames(2);event('keyup',{key:'w'});
+assert.equal(read('flight'),0);assert.ok(read('roach.position.y')>.4);assert.equal(read('roachWalkPhase'),0,'descent before contact is not walking');
+frames(150);event('keydown',{key:'w',code:'KeyW'});frames(1);event('keyup',{key:'w'});
+assert.ok(read('roachWalkPhase')>0,'landing restores ground gait');
+read('end=true');const endedGait=read('JSON.stringify([roachWalkPhase,roachLegs.map(l=>l.hip.rotation.y)])');frames(5);
+assert.equal(read('JSON.stringify([roachWalkPhase,roachLegs.map(l=>l.hip.rotation.y)])'),endedGait,'end freezes gait');
+element('#reset').onclick();assert.equal(read('roachWalkPhase'),0);assert.equal(read('roachLegs.every(l=>l.hip.rotation.y===0)'),true);
+read('roach.position.set(0,1.01,2.3)');event('keydown',{key:'w',code:'KeyW'});frames(1);event('keyup',{key:'w'});
+assert.equal(read('roach.position.y'),1.01);assert.ok(read('roachWalkPhase')>0,'tabletop support also permits walking');
+element('#role').value='human';element('#reset').onclick();read('human.position.set(3,0,2);roach.position.set(3.5,0,2)');frames(2);
+assert.ok(read('roach.position.x')>3.5);assert.ok(read('roachWalkPhase')>0,'AI escape uses same leg rig');
+read('human.position.set(-4,0,3)');frames(1);assert.equal(read('roachWalkPhase'),0,'unthreatened stationary AI returns neutral');
+element('#role').value='roach';element('#type').value='fast';element('#reset').onclick();
+console.log('PASS: six distance-driven leg pivots, alternating groups, idle/wall stop, all builds, takeoff/air/descent/landing, tabletop support, pause/end/reset and AI escape. Transform substitutes only; no rendered gait, foot-contact or species motion validation.');
+
 assert.equal(bootCalls.ready,1,'boot ready signaled once, after first successful renderer call');
 
 event('keydown',{key:'w',code:'KeyW'});
